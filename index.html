@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpenAI Status Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0a0a0c;
+            --card-bg: rgba(255, 255, 255, 0.05);
+            --border-color: rgba(255, 255, 255, 0.1);
+            --text-primary: #ffffff;
+            --text-secondary: #94a3b8;
+            --accent-green: #10b981;
+            --accent-yellow: #f59e0b;
+            --accent-red: #ef4444;
+            --glass-blur: blur(12px);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem 1rem;
+            overflow-x: hidden;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, #fff 0%, #94a3b8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .last-updated {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        .status-overview {
+            background: var(--card-bg);
+            backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--border-color);
+            padding: 2rem;
+            border-radius: 1.5rem;
+            margin-bottom: 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .overall-indicator {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: var(--accent-green);
+            box-shadow: 0 0 15px var(--accent-green);
+            position: relative;
+        }
+
+        .dot::after {
+            content: '';
+            position: absolute;
+            top: -4px;
+            left: -4px;
+            right: -4px;
+            bottom: -4px;
+            border-radius: 50%;
+            border: 2px solid var(--accent-green);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.5; }
+            70% { transform: scale(1.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 0; }
+        }
+
+        .overall-text {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .components-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .component-card {
+            background: var(--card-bg);
+            backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--border-color);
+            padding: 1.25rem;
+            border-radius: 1rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .component-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+        }
+
+        .component-name {
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .component-status {
+            font-size: 0.8125rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 700;
+        }
+
+        .status-operational { color: var(--accent-green); }
+        .status-degraded { color: var(--accent-yellow); }
+        .status-outage { color: var(--accent-red); }
+
+        .incidents-section {
+            margin-top: 3rem;
+        }
+
+        .incidents-section h2 {
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: var(--text-primary);
+        }
+
+        .incident-item {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 1.5rem;
+            border-radius: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .incident-title {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .incident-meta {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+        }
+
+        .incident-body {
+            font-size: 0.9375rem;
+            line-height: 1.6;
+            color: var(--text-secondary);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 4rem;
+            color: var(--text-secondary);
+        }
+
+        .error-message {
+            color: var(--accent-red);
+            text-align: center;
+            padding: 2rem;
+        }
+
+        /* Skeleton Loading */
+        .skeleton {
+            background: linear-gradient(90deg, var(--card-bg) 25%, rgba(255,255,255,0.1) 50%, var(--card-bg) 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s infinite;
+        }
+
+        @keyframes loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>OpenAI Status</h1>
+            <div class="last-updated" id="last-updated">Connecting...</div>
+        </header>
+
+        <main id="app">
+            <div class="loading">
+                <p>Initializing dashboard...</p>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const app = document.getElementById('app');
+        const lastUpdatedEl = document.getElementById('last-updated');
+
+        async function fetchStatus() {
+            try {
+                const response = await fetch('/api/status');
+                if (!response.ok) throw new Error('Failed to fetch status');
+                const data = await response.json();
+                renderDashboard(data[0]); // Assuming single page for now
+            } catch (error) {
+                console.error(error);
+                app.innerHTML = `<div class="error-message">Unable to load status data. Please try again later.</div>`;
+            }
+        }
+
+        function renderDashboard(data) {
+            if (!data) return;
+
+            const { status, components, incidents } = data;
+            
+            lastUpdatedEl.innerText = `Last Updated: ${new Date().toLocaleTimeString()}`;
+
+            let html = `
+                <div class="status-overview">
+                    <div class="overall-indicator">
+                        <div class="dot" style="background-color: ${getStatusColor(status.indicator)}; box-shadow: 0 0 15px ${getStatusColor(status.indicator)}"></div>
+                        <div class="overall-text">${status.description}</div>
+                    </div>
+                </div>
+
+                <div class="components-grid">
+            `;
+
+            components.forEach(comp => {
+                html += `
+                    <div class="component-card">
+                        <span class="component-name">${comp.name}</span>
+                        <span class="component-status status-${comp.status}">${comp.status.replace('_', ' ')}</span>
+                    </div>
+                `;
+            });
+
+            html += `</div>`;
+
+            if (incidents && incidents.length > 0) {
+                html += `
+                    <div class="incidents-section">
+                        <h2>Active Incidents</h2>
+                `;
+                incidents.forEach(inc => {
+                    const update = inc.incident_updates[0] ? inc.incident_updates[0].body : 'No details available';
+                    html += `
+                        <div class="incident-item">
+                            <div class="incident-title">${inc.name}</div>
+                            <div class="incident-meta">${new Date(inc.updated_at).toLocaleString()}</div>
+                            <div class="incident-body">${update}</div>
+                        </div>
+                    `;
+                });
+                html += `</div>`;
+            }
+
+            app.innerHTML = html;
+        }
+
+        function getStatusColor(indicator) {
+            switch (indicator) {
+                case 'none': return '#10b981';
+                case 'minor': return '#f59e0b';
+                case 'major':
+                case 'critical': return '#ef4444';
+                default: return '#94a3b8';
+            }
+        }
+
+        // Initial fetch
+        fetchStatus();
+
+        // Refresh every 60 seconds
+        setInterval(fetchStatus, 60000);
+    </script>
+</body>
+</html>
